@@ -1,0 +1,225 @@
+echo "# jogo.py" >> README.md
+git init
+git add README.md
+git commit -m "first commit"
+git branch -M main
+git remote add origin https://github.com/ArthurOliveira2110/jogo.py.git
+git push -u origin main
+
+import pygame
+import random
+import time
+import webbrowser
+import sys
+import os
+import json
+
+pygame.init()
+
+# Configurações da tela
+LARGURA, ALTURA = 1280, 720
+screen = pygame.display.set_mode((LARGURA, ALTURA))
+pygame.display.set_caption("dark dragon in search of peace - by @arthur.devlog")
+clock = pygame.time.Clock()
+
+# Cores
+BRANCO, PRETO = (255, 255, 255), (10, 10, 15)
+CINZA, DOURADO = (40, 40, 45), (218, 165, 32)
+AZUL, INSTA_COR = (100, 149, 237), (225, 48, 108)
+VERMELHO = (220, 20, 60)
+
+BASE_PATH = os.path.dirname(os.path.abspath(__file__))
+ARQUIVO_SAVE = os.path.join(BASE_PATH, "save_game.json")
+
+# Funções para Salvar e Carregar o jogo
+def salvar_jogo(px, py, pts):
+    dados = {"pos_x": px, "pos_y": py, "pontos": pts}
+    with open(ARQUIVO_SAVE, "w") as f:
+        json.dump(dados, f)
+
+def carregar_dados():
+    if os.path.exists(ARQUIVO_SAVE):
+        with open(ARQUIVO_SAVE, "r") as f:
+            return json.load(f)
+    return None
+
+def carregar_img(nome, esc_x, esc_y, rot=0):
+    try:
+        img = pygame.image.load(nome).convert_alpha()
+        img = pygame.transform.scale(img, (esc_x, esc_y))
+        if rot != 0: img = pygame.transform.rotate(img, rot)
+        return img
+    except:
+        surf = pygame.Surface((esc_x, esc_y))
+        surf.fill((random.randint(50, 150), 50, 50))
+        return surf
+
+# Assets
+img_logo_load = carregar_img("logo.png", 300, 300)
+img_logo_menu = carregar_img("logo_menu.png", 500, 250)
+bg = carregar_img("bg.png", LARGURA, ALTURA)
+grifo = carregar_img("grifo.png", 80, 80)
+playerImg = carregar_img("dragao.png", 80, 80, -90)
+fogo = carregar_img("fogo.png", 30, 30, -45)
+
+def texto(msg, tam, x, y, cor=BRANCO, centro=True):
+    f = pygame.font.SysFont("Arial", tam, True)
+    render = f.render(msg, True, cor)
+    pos = (x - render.get_width()//2, y) if centro else (x, y)
+    screen.blit(render, pos)
+
+# Telas
+def tela_carregamento():
+    inicio = time.time()
+    while time.time() - inicio < 2:
+        progresso = (time.time() - inicio) / 2
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT: pygame.quit(); sys.exit()
+        screen.fill(PRETO)
+        screen.blit(img_logo_load, (LARGURA//2 - 150, ALTURA//2 - 200))
+        pygame.draw.rect(screen, CINZA, (LARGURA//2 - 200, 450, 400, 20), border_radius=10)
+        pygame.draw.rect(screen, DOURADO, (LARGURA//2 - 200, 450, 400 * progresso, 20), border_radius=10)
+        texto("CARREGANDO...", 20, LARGURA//2, 480)
+        pygame.display.update()
+        clock.tick(60)
+
+def tela_game_over():
+    while True:
+        screen.fill(PRETO)
+        texto("GAME OVER", 100, LARGURA//2, 180, VERMELHO)
+        
+        m_pos = pygame.mouse.get_pos()
+        btn_retry = pygame.Rect(LARGURA//2 - 150, 380, 300, 50)
+        btn_exit = pygame.Rect(LARGURA//2 - 150, 450, 300, 50)
+
+        # Desenho dos Botões
+        for btn, txt_msg, cor_foco in [(btn_retry, "RECOMEÇAR", DOURADO), (btn_exit, "SAIR DO JOGO", VERMELHO)]:
+            cor = cor_foco if btn.collidepoint(m_pos) else CINZA
+            pygame.draw.rect(screen, cor, btn, border_radius=12)
+            texto(txt_msg, 22, btn.centerx, btn.y + 12)
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT: pygame.quit(); sys.exit()
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if btn_retry.collidepoint(m_pos): return "reset"
+                if btn_exit.collidepoint(m_pos): pygame.quit(); sys.exit()
+        
+        pygame.display.update()
+        clock.tick(60)
+
+def menu_principal():
+    while True:
+        screen.fill(PRETO)
+        screen.blit(img_logo_menu, (LARGURA//2 - 250, 50))
+        m_pos = pygame.mouse.get_pos()
+        
+        btn_novo = pygame.Rect(LARGURA//2 - 150, 350, 300, 50)
+        btn_load = pygame.Rect(LARGURA//2 - 150, 420, 300, 50)
+        btn_inst = pygame.Rect(LARGURA//2 - 150, 490, 300, 50)
+        
+        for btn, txt_btn, cor in [(btn_novo, "INICIAR JOGO", DOURADO), (btn_load, "CARREGAR", AZUL), (btn_inst, "INSTAGRAM", INSTA_COR)]:
+            c = cor if btn.collidepoint(m_pos) else CINZA
+            pygame.draw.rect(screen, c, btn, border_radius=12)
+            texto(txt_btn, 22, btn.centerx, btn.y + 12)
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT: pygame.quit(); sys.exit()
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if btn_novo.collidepoint(m_pos): 
+                    tela_carregamento()
+                    return 200, 300, 3
+                if btn_load.collidepoint(m_pos):
+                    dados = carregar_dados()
+                    tela_carregamento()
+                    if dados:
+                        return dados["pos_x"], dados["pos_y"], dados["pontos"]
+                    return 200, 300, 3
+                if btn_inst.collidepoint(m_pos):
+                    webbrowser.open("https://instagram.com/arthur.devlog")
+        
+        pygame.display.update()
+        clock.tick(60)
+
+# Inicio do jogo
+
+# Menu antes de entrar no loop principal
+px, py, pts = menu_principal()
+
+pos_player_x, pos_player_y = px, py
+pontos = pts
+pos_grifo_x, pos_grifo_y = 1350, 360
+pos_fogo_x, pos_fogo_y = 200, 300
+vel_fogo_x = 0
+triggered = False
+
+rodando = True
+while rodando:
+    screen.blit(bg, (0, 0))
+    
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT: rodando = False
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_j:
+                salvar_jogo(pos_player_x, pos_player_y, pontos)
+
+    # Movimentação
+    tecla = pygame.key.get_pressed()
+    if tecla[pygame.K_w] and pos_player_y > 10: pos_player_y -= 8
+    if tecla[pygame.K_s] and pos_player_y < ALTURA - 80: pos_player_y += 8
+    if tecla[pygame.K_SPACE] and not triggered:
+        triggered = True
+        vel_fogo_x = 20
+
+    # Grifo
+    pos_grifo_x -= 10
+    if pos_grifo_x < -100:
+        pos_grifo_x = 1350
+        pos_grifo_y = random.randint(50, 650)
+        pontos -= 1
+
+    # Tiro
+    if not triggered:
+        pos_fogo_x, pos_fogo_y = pos_player_x + 60, pos_player_y + 25
+    else:
+        pos_fogo_x += vel_fogo_x
+        if pos_fogo_x > LARGURA:
+            triggered = False; vel_fogo_x = 0
+
+    # Colisões
+    p_rect = pygame.Rect(pos_player_x, pos_player_y, 70, 70)
+    g_rect = pygame.Rect(pos_grifo_x, pos_grifo_y, 70, 70)
+    f_rect = pygame.Rect(pos_fogo_x, pos_fogo_y, 25, 25)
+
+    if f_rect.colliderect(g_rect) and triggered:
+        pontos += 1
+        pos_grifo_x = 1400
+        pos_grifo_y = random.randint(50, 650)
+        triggered = False
+
+    if p_rect.colliderect(g_rect):
+        pontos -= 1
+        pos_grifo_x = 1400
+
+    # GAME OVER
+    if pontos <= 0:
+        escolha = tela_game_over()
+        if escolha == "reset":
+
+            pontos = 3
+            pos_player_x, pos_player_y = 200, 300
+            pos_grifo_x = 1350
+            triggered = False
+        else:
+            rodando = False
+
+    # Desenho
+    screen.blit(playerImg, (pos_player_x, pos_player_y))
+    screen.blit(grifo, (pos_grifo_x, pos_grifo_y))
+    if triggered: screen.blit(fogo, (pos_fogo_x, pos_fogo_y))
+    
+    texto(f"PONTOS: {pontos} | J: Salvar", 30, 30, 30, BRANCO, False)
+    
+    pygame.display.update()
+    clock.tick(60)
+
+pygame.quit()   
